@@ -30,4 +30,4 @@ Rules for running them:
 - Create Hyperdrive configs only through `make bootstrap-<env>`. A bare `wrangler hyperdrive create` inside an app directory rewrites that app's `wrangler.jsonc` and appends the binding to the staging section.
 - After adding a binding or var, run `npx wrangler types` in `apps/seating-backend` to refresh `worker-configuration.d.ts`.
 
-Deploys and migrations run in CI (`.github/workflows/deploy.yml`) on pushes to `staging` and merges to `main`; nothing above is needed for a routine change. Full runbook: `CONTRIBUTING.md` → "One-time setup".
+Deploys and migrations run in CI (`.github/workflows/deploy.yml`) on pushes to `main` (staging) and `vX.Y.Z` tags (production, cut with `scripts/release.sh`); nothing above is needed for a routine change. Full runbook: `CONTRIBUTING.md` → "One-time setup".

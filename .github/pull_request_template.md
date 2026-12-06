@@ -1,22 +1,14 @@
 <!--
 Branch model (see CONTRIBUTING → Deployments):
-- Feature branches fork from `staging` (repo default). PRs merge into `staging`
+- Feature branches fork from `main` (repo default). PRs merge into `main`
   → auto-deploys to the staging Cloudflare account.
-- Production is promoted ONLY via the evergreen PR `staging` → `main`
-  (title it "Promote staging to production"). Merges to `main` auto-deploy
-  to the production account after the required-reviewer gate.
-- NEVER squash-merge the promotion PR — it rewrites history and pollutes all
-  future promotion diffs (CON-003). Use merge commits or rebase.
+- Production deploys from `vX.Y.Z` tags only. Cut one with
+  `scripts/release.sh <patch|minor|major>` after the commit passes staging.
 -->
 
 ## What does this PR do?
 
 <!-- One or two sentences: user-visible behavior or infra change. -->
-
-## Which branch target applies?
-
-- [ ] Merging into `staging` (feature work / fix → deploys to staging)
-- [ ] This is the evergreen promotion PR (`staging` → `main` → deploys to production)
 
 ## Checklist
 
