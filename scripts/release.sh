@@ -10,7 +10,7 @@ set -euo pipefail
 # Deploy runs created before this time do not count as staging proof.
 # Placeholder in the far future: every run is pre-cutover, so the script refuses
 # until the cutover merge sets the real time.
-CUTOVER_TIME="2099-01-01T00:00:00Z"
+CUTOVER_TIME="2026-12-06T04:12:27Z"
 REMOTE="origin"
 MAIN_REF="${REMOTE}/main"
 WORKFLOW="deploy.yml"
