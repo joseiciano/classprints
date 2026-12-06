@@ -6,7 +6,7 @@
 # STRIPE_SECRET_KEY, then:
 #   - prints the price and portal configuration IDs to paste into
 #     apps/seating-backend/wrangler.jsonc
-#   - writes the new webhook signing secret into the env file
+#   - writes the new webhook signing secret into Doppler
 # Idempotent: the product has a fixed ID, prices are found by lookup key, the
 # webhook endpoint by URL and the portal configuration by metadata, so
 # re-running skips what already exists.
@@ -14,7 +14,7 @@
 # Usage:
 #   scripts/stripe-setup.sh staging|production
 #
-# Reads STRIPE_SECRET_KEY from .env.<env> (or the shell). Production refuses a
+# Reads STRIPE_SECRET_KEY from the environment (make stripe-<env> loads it from Doppler). Production refuses a
 # test key and staging refuses a live key. A restricted key needs write access
 # to Products, Prices, Webhook Endpoints and Customer Portal. Requires curl and jq.
 
@@ -39,12 +39,7 @@ case "$ENVIRONMENT" in
 esac
 WEBHOOK_URL="$APP_URL/api/v1/billing/webhook"
 
-REPO_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-ENV_FILE="${ENV_FILE:-$REPO_ROOT/.env.$ENVIRONMENT}"
-if [ -f "$ENV_FILE" ] && [ -z "${STRIPE_SECRET_KEY:-}" ]; then
-  STRIPE_SECRET_KEY=$(sed -n 's/^STRIPE_SECRET_KEY=//p' "$ENV_FILE" | sed "s/^[\"']//; s/[\"']\$//")
-fi
-: "${STRIPE_SECRET_KEY:?STRIPE_SECRET_KEY must be set (in $ENV_FILE or the shell)}"
+: "${STRIPE_SECRET_KEY:?STRIPE_SECRET_KEY must be set (run through make stripe-<env>, which loads it from Doppler)}"
 # Secret (sk_) and restricted (rk_) keys both work; the mode must match the env.
 case "$STRIPE_SECRET_KEY" in
   "sk_${KEY_MODE}_"* | "rk_${KEY_MODE}_"*) ;;
@@ -118,7 +113,7 @@ echo
 # Webhook. Events must match handleWebhookEvent() in billing-service.ts, and
 # api_version must match the apiVersion BillingService pins in its Stripe client.
 # Stripe only reveals the signing secret at creation, so it is written straight
-# into the env file and never printed.
+# into Doppler and never printed.
 # ---------------------------------------------------------------------------
 existing_webhook=$(stripe GET "/webhook_endpoints?limit=100" -G \
   | jq -r --arg url "$WEBHOOK_URL" '.data[] | select(.url == $url) | .id' | head -n 1)
@@ -136,15 +131,12 @@ else
     -d "enabled_events[]=customer.subscription.deleted" \
     -d "enabled_events[]=invoice.payment_succeeded" \
     -d "enabled_events[]=invoice.payment_failed" | jq -r '.secret')
-  if [ -f "$ENV_FILE" ] && grep -q '^STRIPE_WEBHOOK_SECRET=' "$ENV_FILE"; then
-    tmp=$(mktemp)
-    sed "s|^STRIPE_WEBHOOK_SECRET=.*|STRIPE_WEBHOOK_SECRET=$secret|" "$ENV_FILE" >"$tmp"
-    cat "$tmp" >"$ENV_FILE"
-    rm -f "$tmp"
-    echo "webhook     : $WEBHOOK_URL (created; secret written to $ENV_FILE)"
+  if command -v doppler >/dev/null 2>&1 \
+    && printf '%s' "$secret" | doppler secrets set STRIPE_WEBHOOK_SECRET >/dev/null 2>&1; then
+    echo "webhook     : $WEBHOOK_URL (created; secret written to Doppler)"
   else
     echo "webhook     : $WEBHOOK_URL (created)"
-    echo "error: no STRIPE_WEBHOOK_SECRET= line in $ENV_FILE to write the secret to;" >&2
+    echo "error: could not write STRIPE_WEBHOOK_SECRET to Doppler;" >&2
     echo "       roll the secret in the dashboard and add it by hand." >&2
   fi
 fi
@@ -194,6 +186,5 @@ cat <<EOF
       "STRIPE_PORTAL_CONFIGURATION_ID": "$PORTAL_CONFIG",
 
 Then push the secrets:
-      scripts/set-env-secrets.sh $ENVIRONMENT
-      scripts/sync-secrets.sh $ENVIRONMENT
+      make secrets-$ENVIRONMENT
 EOF

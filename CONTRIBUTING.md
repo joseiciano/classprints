@@ -47,11 +47,13 @@ Infrastructure is created once by idempotent scripts and pinned by ID in the
 per-app `wrangler.jsonc` files — CI never auto-provisions resources. The
 `Makefile` wraps them; `<env>` is `staging` or `production`.
 
-0. **Env file:** copy `.env.<env>.example` to `.env.<env>` (gitignored) and fill
-   in `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (the deploy token),
-   `DATABASE_URL` (Neon, one database per environment), `BETTER_AUTH_SECRET`
-   (`openssl rand -base64 32`), `STRIPE_SECRET_KEY` and `LLM_API_KEY`.
-   `STRIPE_WEBHOOK_SECRET` is written by step 3.
+0. **Doppler:** run `doppler setup` in the repo. Fill the `stg` and `prd`
+   configs with `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (the deploy
+   token), `DATABASE_URL` (Neon, one database per environment),
+   `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `STRIPE_SECRET_KEY` and
+   `LLM_API_KEY`. `STRIPE_WEBHOOK_SECRET` is written by step 3. Configure the
+   Doppler GitHub sync so `stg` feeds the `staging` environment and `prd` feeds
+   the `production` environment.
 1. **Cloudflare resources:** `npx wrangler login` into the account, then
    `make bootstrap-<env>`. Creates queues, the R2 bucket, Email Sending and
    support forwarding, and Hyperdrive (against `DATABASE_URL`'s direct
@@ -59,11 +61,12 @@ per-app `wrangler.jsonc` files — CI never auto-provisions resources. The
 2. **Database:** `make migrate-<env>`. Afterwards every deploy applies new
    `database/migrations/*.sql` automatically.
 3. **Stripe:** `make stripe-<env>`. Creates the Plus product, its prices and the
-   webhook, writes the webhook secret into `.env.<env>`, and prints the price
+   webhook, writes the webhook secret into Doppler, and prints the price
    IDs to pin in `apps/seating-backend/wrangler.jsonc`.
-4. **Secrets:** `make secrets-<env>` pushes `.env.<env>` into the matching
-   GitHub Environment and the account's Worker secrets. Check with
-   `make secrets-list-<env>`. Values never live in the repo or in shell history.
+4. **Secrets:** `make secrets-<env>` pushes the Doppler values into the
+   account's Worker secrets. Doppler's GitHub sync fills the matching GitHub
+   Environment; check it with `make secrets-list-<env>`. Values never live in
+   the repo or in shell history.
 
 `make setup-<env>` runs steps 1–4 in order.
 
