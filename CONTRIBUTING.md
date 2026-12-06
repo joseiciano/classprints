@@ -2,42 +2,42 @@
 
 ## Deployments
 
-The repo runs a **staging → production promotion pipeline** (plan:
-`plan/infrastructure-staging-prod-pipeline-1.md`).
+The repo runs a **trunk-based pipeline**: `main` deploys to staging, and a
+release tag deploys to production.
 
 ### Branch model
 
 ```
-feature/*  ──PR──▶  staging (default)  ──evergreen PR──▶  main
-                         │                                     │
-                    deploy-staging                      deploy-production
-                    (CF staging acct)                   (CF production acct,
-                     + staging DB                        reviewer-gated)
+feature/*  ──PR──▶  main  ──tag vX.Y.Z──▶  production
+                      │                        │
+                 deploy (staging)         deploy (production,
+                 CF staging acct           CF production acct,
+                 + staging DB              reviewer-gated)
 ```
 
-- **`staging` is the default branch.** Fork feature branches from it; PRs merge
-  back into it. Every merge to `staging` auto-deploys all Workers to the
-  staging Cloudflare account and runs DB migrations against the staging Neon DB.
-- **Production is reachable only via the evergreen PR** `staging` → `main`
-  (title: *"Promote staging to production"*). Its diff always shows
-  everything not yet promoted. Merging it triggers the production deploy,
-  which pauses at the `production` GitHub Environment's **required reviewer**
-  before touching prod.
-- **No bypass path to prod** — hotfixes ride the same rails: branch off
-  `staging`, PR to `staging`, then promote via the evergreen PR.
+- **`main` is the default branch.** Fork feature branches from it; PRs merge
+  back into it. Every merge to `main` that touches app code deploys all Workers
+  to the staging Cloudflare account and runs DB migrations against the staging
+  Neon DB.
+- **Production deploys from `vX.Y.Z` tags only.** Run
+  `scripts/release.sh <patch|minor|major>` to tag a `main` commit. The script
+  refuses a commit that has no successful staging deploy. It pushes only the
+  annotated tag. The tag triggers the production deploy, which pauses at the
+  `production` GitHub Environment's **required reviewer** before touching prod.
+- `scripts/resolve-deploy-environment.sh` maps the git ref to the environment
+  (`main` → staging, `vX.Y.Z` → production) and rejects every other ref. A
+  manual `workflow_dispatch` must name the environment its ref maps to.
+- **No bypass path to prod.** Hotfixes branch off `main`, merge to `main`,
+  pass staging, then get tagged.
 
 ### Merge rules
 
-- The promotion PR (`staging` → `main`) must be merged with a **merge commit or
-  rebase — never squash**. Squashing breaks commit ancestry: `staging`'s
-  commits stop being ancestors of `main`, and every future promotion PR would
-  re-show already-shipped changes.
-- Regular feature PRs into `staging` may use any merge style.
+- Feature PRs into `main` may use any merge style.
 
 ### Rollback policy
 
-1. **Preferred:** `git revert` the offending change on `staging` (merge the
-   revert PR) → staging redeploys clean → promote via the evergreen PR.
+1. **Preferred:** `git revert` the offending change on `main` (merge the revert
+   PR) → staging redeploys clean → tag a new release.
 2. **Emergency escape hatch:** `wrangler rollback` per Worker/account
    (undoes the last Worker version without a git change).
 
@@ -47,11 +47,13 @@ Infrastructure is created once by idempotent scripts and pinned by ID in the
 per-app `wrangler.jsonc` files — CI never auto-provisions resources. The
 `Makefile` wraps them; `<env>` is `staging` or `production`.
 
-0. **Env file:** copy `.env.<env>.example` to `.env.<env>` (gitignored) and fill
-   in `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (the deploy token),
-   `DATABASE_URL` (Neon, one database per environment), `BETTER_AUTH_SECRET`
-   (`openssl rand -base64 32`), `STRIPE_SECRET_KEY` and `LLM_API_KEY`.
-   `STRIPE_WEBHOOK_SECRET` is written by step 3.
+0. **Doppler:** run `doppler setup` in the repo. Fill the `stg` and `prd`
+   configs with `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (the deploy
+   token), `DATABASE_URL` (Neon, one database per environment),
+   `BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `STRIPE_SECRET_KEY` and
+   `LLM_API_KEY`. `STRIPE_WEBHOOK_SECRET` is written by step 3. Configure the
+   Doppler GitHub sync so `stg` feeds the `staging` environment and `prd` feeds
+   the `production` environment.
 1. **Cloudflare resources:** `npx wrangler login` into the account, then
    `make bootstrap-<env>`. Creates queues, the R2 bucket, Email Sending and
    support forwarding, and Hyperdrive (against `DATABASE_URL`'s direct
@@ -59,18 +61,19 @@ per-app `wrangler.jsonc` files — CI never auto-provisions resources. The
 2. **Database:** `make migrate-<env>`. Afterwards every deploy applies new
    `database/migrations/*.sql` automatically.
 3. **Stripe:** `make stripe-<env>`. Creates the Plus product, its prices and the
-   webhook, writes the webhook secret into `.env.<env>`, and prints the price
+   webhook, writes the webhook secret into Doppler, and prints the price
    IDs to pin in `apps/seating-backend/wrangler.jsonc`.
-4. **Secrets:** `make secrets-<env>` pushes `.env.<env>` into the matching
-   GitHub Environment and the account's Worker secrets. Check with
-   `make secrets-list-<env>`. Values never live in the repo or in shell history.
+4. **Secrets:** `make secrets-<env>` pushes the Doppler values into the
+   account's Worker secrets. Doppler's GitHub sync fills the matching GitHub
+   Environment; check it with `make secrets-list-<env>`. Values never live in
+   the repo or in shell history.
 
 `make setup-<env>` runs steps 1–4 in order.
 
-5. **GitHub settings:** protect `main` and `staging` (require PR + status
-   checks, no force pushes), enable required reviewers on the `production`
-   environment only, restrict environments to their branches
-   (staging ↔ `staging`, production ↔ `main`).
+5. **GitHub settings:** protect `main` (require PR + status checks, no force
+   pushes), protect `v*` tags (only maintainers may create them), enable
+   required reviewers on the `production` environment only, and restrict
+   environments to their refs (staging ↔ `main`, production ↔ `v*` tags).
 
 ### Safe deploy defaults
 

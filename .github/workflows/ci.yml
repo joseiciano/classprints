@@ -1,6 +1,6 @@
 # PR validation — required status check for merges.
-# Deploy workflows intentionally do NOT run on pull requests: `Deploy Staging`
-# fires only on pushes to `staging` (post-merge), and a deploy of the merge
+# Deploy workflows intentionally do NOT run on pull requests: `Deploy`
+# fires only on pushes to `main` and `vX.Y.Z` tags (post-merge), and a deploy of the merge
 # commit cannot precede the merge it would gate. This workflow provides the
 # pre-merge blocker: typecheck + tests on every PR.
 name: PR Checks
@@ -52,6 +52,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Deploy environment resolver
+        run: bash scripts/resolve-deploy-environment.test.sh
 
       # TEST-006/TEST-002: worker integration tests + migration boundary
       # verification against the seeded service database. DATABASE_URL seeds

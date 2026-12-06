@@ -18,7 +18,7 @@
 #                          (production default: usebellvel@gmail.com)
 #   DATABASE_URL           the env's Neon connection string; Hyperdrive is
 #                          created against its direct (non-pooler) endpoint.
-#                          `make bootstrap-<env>` loads it from .env.<env>.
+#                          `make bootstrap-<env>` loads it from Doppler.
 #
 # The email steps need Wrangler >= 4.151 (`wrangler email`), which needs
 # Node >= 22. They run through `npx -p node@22 -p wrangler@...` so neither the
@@ -232,7 +232,7 @@ Production-only prerequisites (a deploy fails without these — see the
        wrangler queues consumer remove <queue> <old-name>
 
   6. GitHub Environment "production" needs the same secrets as staging
-     (set-env-secrets.sh production handles this):
+     (the prd Doppler config syncs them):
        CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, DATABASE_URL,
        BETTER_AUTH_SECRET, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET,
        LLM_API_KEY                          (secrets)
