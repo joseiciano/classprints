@@ -222,7 +222,7 @@ export class AuthService {
       where id = ${userId}
     `;
     await this.sql`
-      update session set expires_at = now() where user_id = ${userId}
+      update auth_sessions set expires_at = now() where user_id = ${userId}
     `;
     return deletedAt;
   }

@@ -46,7 +46,7 @@ const genericCopy: AuthCopy = {
   errors: {
     default: 'Something went wrong. Please try again.',
     invalidCredentials: 'Invalid credentials.',
-    emailInUse: 'Email already in use.',
+    emailInUse: 'Account already exists with this email.',
     weakPassword: 'Password is too weak.',
     verificationRequired: 'Please verify your email before continuing.',
     csrfInvalid: 'Security token expired. Refresh the page and try again.',
