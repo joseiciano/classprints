@@ -22,7 +22,10 @@ const matchers: ErrorMatcher[] = [
   },
   {
     key: 'emailInUse',
-    test: (error) => normalizedIncludes('already in use', error.message),
+    test: (error) =>
+      normalizedIncludes('already in use', error.message) ||
+      normalizedIncludes('already exists', error.message) ||
+      normalizedIncludes('user_already_exists', error.message),
   },
   {
     key: 'weakPassword',
